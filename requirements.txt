@@ -1,0 +1,45 @@
+# Core Framework
+fastapi>=0.109.0
+uvicorn[standard]>=0.27.0
+pydantic>=2.5.0
+pydantic-settings>=2.1.0
+
+# MongoDB
+pymongo>=4.6.0
+motor>=3.3.0
+
+# AI/ML
+openai>=1.10.0
+
+# LangChain Core
+langchain>=0.3.0
+langchain-core>=0.3.0
+langchain-mongodb>=0.2.0
+langchain-openai>=0.2.0
+
+# Async & Utilities
+httpx>=0.26.0
+python-dotenv>=1.0.0
+python-dateutil>=2.8.0
+
+# Data Processing
+numpy>=1.26.0
+pandas>=2.2.0
+
+# Logging & Monitoring
+structlog>=24.1.0
+rich>=13.7.0
+
+# Testing (optional)
+pytest>=7.4.0
+pytest-asyncio>=0.23.0
+
+
+
+# HTTP Requests (for API calls to Grove and MongoDB AI endpoints)
+requests>=2.31.0
+
+
+# LangGraph (for AI Agent)
+langgraph>=0.2.0
+langgraph-checkpoint>=2.0.0

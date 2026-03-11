@@ -1,0 +1,64 @@
+{
+  "name": "clinical_trial_event_processor",
+  "description": "Atlas Stream Processing pipeline for clinical trial matching events",
+  "source": {
+    "connectionName": "clinical_trial_db",
+    "db": "clinical_trial_matching",
+    "coll": "events"
+  },
+  "pipeline": [
+    {
+      "$match": {
+        "operationType": "insert",
+        "fullDocument.processed": false
+      }
+    },
+    {
+      "$lookup": {
+        "from": "patients",
+        "localField": "fullDocument.patient_id",
+        "foreignField": "_id",
+        "as": "patient_data"
+      }
+    },
+    {
+      "$addFields": {
+        "enriched_event": {
+          "$mergeObjects": [
+            "$fullDocument",
+            {
+              "patient": {
+                "$arrayElemAt": ["$patient_data", 0]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "$project": {
+        "event_type": "$enriched_event.event_type",
+        "patient_id": "$enriched_event.patient_id",
+        "event_data": "$enriched_event.data",
+        "patient_age": "$enriched_event.patient.age",
+        "patient_diagnosis": "$enriched_event.patient.diagnosis",
+        "patient_medications": "$enriched_event.patient.medications",
+        "timestamp": "$enriched_event.timestamp"
+      }
+    },
+    {
+      "$merge": {
+        "into": {
+          "db": "clinical_trial_matching",
+          "coll": "enriched_events"
+        },
+        "whenMatched": "replace",
+        "whenNotMatched": "insert"
+      }
+    }
+  ],
+  "options": {
+    "fullDocument": "updateLookup"
+  }
+}
+
