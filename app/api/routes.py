@@ -123,16 +123,16 @@ async def create_event(event: HealthcareEvent) -> Dict[str, Any]:
         event_dict = event.dict()
         result = await mongodb_client.events.insert_one(event_dict)
         event_id = str(result.inserted_id)
-        
+
         logger.info(
             "Event created",
             event_id=event_id,
             event_type=event.event_type,
             patient_id=event.patient_id
         )
-        
-        # Process event immediately
-        await event_processor.process_event_immediately(event)
+
+        # Process event immediately, passing the db id so it can be marked processed
+        await event_processor.process_event_immediately(event, result.inserted_id)
         
         return {
             "message": "Event created and processing started",

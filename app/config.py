@@ -1,6 +1,7 @@
 """
 Configuration management using Pydantic Settings
 """
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import Optional
 
@@ -34,8 +35,21 @@ class Settings(BaseSettings):
     vector_index_name: str = "trial_criteria_vector_index"
     embedding_dimension: int = 1024  # Voyage AI dimension
 
+    # Hybrid Search (Phase 0.2.1)
+    enable_hybrid_search: bool = True  # Enable hybrid search (vector + full-text)
+    hybrid_vector_weight: float = 0.7  # Weight for vector search score
+    hybrid_text_weight: float = 0.3  # Weight for text search score
+
     # Agent Configuration
     agent_temperature: float = 0.0
+
+    @field_validator('grove_endpoint')
+    @classmethod
+    def normalize_grove_endpoint(cls, v: str) -> str:
+        """Strip /chat/completions suffix if the full URL was set instead of the base URL"""
+        if v.endswith('/chat/completions'):
+            return v[:-len('/chat/completions')]
+        return v
 
     # Pydantic v2 configuration
     model_config = SettingsConfigDict(

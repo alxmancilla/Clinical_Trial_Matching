@@ -277,7 +277,65 @@ Embedding dimension: 1024
 Expected: 1024 dimensions for voyage-4-large
 ```
 
-## Step 6: Run the Demo
+## Step 6: Database Indexes Setup (NEW - Phase 0.2 & 1)
+
+### Create Required Indexes
+
+The platform now requires additional indexes for performance optimization and pharmacy workflow. Run this script to create all necessary indexes:
+
+```bash
+python -c "
+import asyncio
+from app.db.mongo_client import mongodb_client
+
+async def setup_indexes():
+    await mongodb_client.connect()
+
+    # Core collections
+    await mongodb_client.patients.create_index('pharmacy_id')
+    await mongodb_client.trials.create_index('condition')
+    await mongodb_client.events.create_index([('patient_id', 1), ('timestamp', -1)])
+    await mongodb_client.trial_matches.create_index([('patient_id', 1), ('trial_id', 1)], unique=True)
+
+    # Pharmacy collections (NEW)
+    await mongodb_client.pharmacies.create_index('network')
+    await mongodb_client.pharmacies.create_index([('location', '2dsphere')])  # Geospatial
+    await mongodb_client.patient_enrollments.create_index([('pharmacy_id', 1), ('status', 1)])
+    await mongodb_client.patient_enrollments.create_index('trial_id')
+    await mongodb_client.pharmacy_signals.create_index([('pharmacy_id', 1), ('acknowledged_at', 1)])
+
+    # Performance collections (NEW)
+    await mongodb_client.cache.create_index('key')
+    await mongodb_client.cache.create_index({'expires_at': 1}, expireAfterSeconds=0)  # TTL index
+    await mongodb_client.prefilter_results.create_index([('patient_id', 1), ('trial_id', 1)])
+
+    print('✓ All indexes created successfully!')
+    await mongodb_client.disconnect()
+
+asyncio.run(setup_indexes())
+"
+```
+
+### Index Descriptions
+
+**Core Indexes**:
+- `patients.pharmacy_id` - Fast lookup of patients by pharmacy
+- `trials.condition` - Filter trials by medical condition
+- `events.(patient_id, timestamp)` - Chronological event retrieval
+- `trial_matches.(patient_id, trial_id)` - Unique constraint on matches
+
+**Pharmacy Indexes (NEW)**:
+- `pharmacies.network` - Filter by pharmacy network (CVS, Walmart, etc.)
+- `pharmacies.location` - Geospatial queries for nearby pharmacies
+- `patient_enrollments.(pharmacy_id, status)` - Dashboard queries
+- `pharmacy_signals.(pharmacy_id, acknowledged_at)` - Unacknowledged signals
+
+**Performance Indexes (NEW)**:
+- `cache.key` - Fast cache lookups
+- `cache.expires_at` - TTL index for automatic expiration
+- `prefilter_results.(patient_id, trial_id)` - Analytics queries
+
+## Step 7: Run the Demo
 
 ### Execute Demo Script
 
@@ -292,7 +350,8 @@ This will:
 4. Insert demo trials (11 trials) with 1024-dimension embeddings
 5. Simulate 5 healthcare events (prescriptions, labs, diagnoses)
 6. Show real-time matching results with LLM reasoning
-7. Display final summary of all patient matches
+7. **NEW**: Generate pharmacy signals for high-score matches (≥0.7)
+8. Display final summary of all patient matches
 
 ### Expected Output
 
@@ -335,7 +394,7 @@ patient_003: 3 matches
 ✓ Demo completed successfully!
 ```
 
-## Step 7: Start API Server
+## Step 8: Start API Server
 
 ### Run the Server
 
@@ -358,9 +417,9 @@ Open your browser and go to:
 http://localhost:8000/docs
 ```
 
-You'll see the interactive Swagger UI with all API endpoints.
+You'll see the interactive Swagger UI with all API endpoints, including the new pharmacy endpoints.
 
-### Test API Endpoints
+### Test Core API Endpoints
 
 **Health Check**:
 ```bash
@@ -382,6 +441,38 @@ curl -X POST http://localhost:8000/api/v1/events \
 ```bash
 curl http://localhost:8000/api/v1/matches/patient_001
 ```
+
+### Test Pharmacy API Endpoints (NEW)
+
+**Get Pharmacy Signals**:
+```bash
+curl http://localhost:8000/api/v1/pharmacy/signals/pharmacy_cvs_001?acknowledged=false
+```
+
+**Get Pharmacy Dashboard**:
+```bash
+curl http://localhost:8000/api/v1/pharmacy/dashboard/pharmacy_cvs_001
+```
+
+**Get Pharmacy Enrollments**:
+```bash
+curl http://localhost:8000/api/v1/pharmacy/enrollments/pharmacy_cvs_001?status=signaled
+```
+
+### Test Monitoring Endpoints (NEW)
+
+**Prometheus Metrics**:
+```bash
+curl http://localhost:8000/metrics
+```
+
+Expected output includes:
+- `matching_latency_seconds` - Matching pipeline latency
+- `prefilter_latency_seconds` - Pre-filter latency
+- `llm_evaluation_latency_seconds` - LLM evaluation latency
+- `cache_hit_total` - Cache hit count
+- `cache_miss_total` - Cache miss count
+- `pharmacy_signals_sent_total` - Signals sent to pharmacies
 
 ## Troubleshooting
 

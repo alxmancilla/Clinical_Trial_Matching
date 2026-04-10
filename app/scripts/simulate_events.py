@@ -17,57 +17,83 @@ console = Console()
 
 
 def get_demo_events() -> List[Dict[str, Any]]:
-    """Get demo event sequence"""
+    """
+    Get demo event sequence.
+
+    Events update biomarker values / confirm diagnoses so that each firing
+    triggers the matching pipeline for a patient who is eligible for one or
+    more trials.  No event adds a drug that is itself an exclusion criterion.
+    """
     return [
-        {
-            "event_type": EventType.PRESCRIPTION,
-            "patient_id": "patient_002",
-            "data": {
-                "drug": "nivolumab",
-                "dose": "240mg",
-                "frequency": "every 2 weeks"
-            },
-            "description": "Prescription: nivolumab for advanced NSCLC"
-        },
+        # patient_001: PD-L1 updated → confirms eligibility for trial_101, trial_104
         {
             "event_type": EventType.LAB_RESULT,
             "patient_id": "patient_001",
             "data": {
-                "PD-L1": "60%",
-                "test_date": "2024-01-15"
+                "PD-L1": "65%",
+                "note": "repeat biopsy confirms high PD-L1 expression"
             },
-            "description": "Lab result: PD-L1 = 60%"
+            "description": "Lab: PD-L1 updated to 65% for patient_001"
         },
-        {
-            "event_type": EventType.PRESCRIPTION,
-            "patient_id": "patient_001",
-            "data": {
-                "drug": "pembrolizumab",
-                "dose": "200mg",
-                "frequency": "every 3 weeks"
-            },
-            "description": "Prescription: pembrolizumab"
-        },
-        {
-            "event_type": EventType.LAB_RESULT,
-            "patient_id": "patient_002",
-            "data": {
-                "PD-L1": "25%",
-                "EGFR": "negative",
-                "test_date": "2024-01-16"
-            },
-            "description": "Lab result: PD-L1 = 25%, EGFR negative"
-        },
+        # patient_002: metastases confirmed → confirms eligibility for trial_102, trial_105
         {
             "event_type": EventType.DIAGNOSIS,
+            "patient_id": "patient_002",
+            "data": {
+                "diagnosis": "non-small cell lung cancer",
+                "stage": "IV",
+                "metastases": "liver and bone",
+                "note": "staging workup confirms Stage IV with distant metastases"
+            },
+            "description": "Diagnosis: Stage IV NSCLC with metastases confirmed for patient_002"
+        },
+        # patient_003: progression documented → confirms eligibility for trial_103
+        {
+            "event_type": EventType.LAB_RESULT,
             "patient_id": "patient_003",
             "data": {
-                "diagnosis": "melanoma",
-                "stage": "IV",
-                "progression": "true"
+                "CEA": "elevated",
+                "CT_scan": "progression",
+                "note": "radiographic progression confirmed after pembrolizumab regimen"
             },
-            "description": "Diagnosis update: melanoma stage IV progression"
-        }
+            "description": "Lab: disease progression confirmed post-pembrolizumab for patient_003"
+        },
+        # patient_004: BRAF V600E reconfirmed → triggers melanoma trial matching
+        {
+            "event_type": EventType.LAB_RESULT,
+            "patient_id": "patient_004",
+            "data": {
+                "BRAF": "V600E mutation confirmed",
+                "LDH": "normal",
+                "note": "molecular re-testing confirms BRAF V600E; progression on dabrafenib"
+            },
+            "description": "Lab: BRAF V600E reconfirmed, progression on dabrafenib for patient_004"
+        },
+        # patient_005: HER2 and cardiac function confirmed → triggers breast cancer trial matching
+        {
+            "event_type": EventType.LAB_RESULT,
+            "patient_id": "patient_005",
+            "data": {
+                "HER2": "IHC 3+",
+                "LVEF": "65%",
+                "ER": "positive",
+                "PR": "positive",
+                "note": "cardiac workup and receptor status confirmed prior to next-line therapy"
+            },
+            "description": "Lab: HER2 IHC 3+, LVEF 65% confirmed for patient_005"
+        },
+        # patient_006: high PD-L1 newly diagnosed → triggers NSCLC first-line matching
+        {
+            "event_type": EventType.DIAGNOSIS,
+            "patient_id": "patient_006",
+            "data": {
+                "diagnosis": "non-small cell lung cancer",
+                "stage": "IV",
+                "PD-L1": "75%",
+                "note": "biopsy confirms Stage IV NSCLC with high PD-L1; treatment-naïve"
+            },
+            "description": "Diagnosis: Stage IV NSCLC, PD-L1 75%, treatment-naïve (patient_006)"
+        },
     ]
 
 
@@ -142,7 +168,8 @@ async def display_final_summary():
     """Display final summary of all matches"""
     console.print("\n[bold cyan]Final Summary - All Patient Matches[/bold cyan]\n")
 
-    patients = ["patient_001", "patient_002", "patient_003"]
+    patients = ["patient_001", "patient_002", "patient_003",
+                "patient_004", "patient_005", "patient_006"]
 
     for patient_id in patients:
         # Lower threshold to show all matches, including excluded ones

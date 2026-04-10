@@ -1,19 +1,20 @@
 """
 Trial Retrieval Agent
-Uses vector search to retrieve relevant clinical trials
+Uses hybrid search (vector + full-text) to retrieve relevant clinical trials
 """
 from typing import List, Dict, Any
 import structlog
 
 from app.db.models import PatientProfile
 from app.services.vector_service import vector_service
+from app.config import settings
 
 logger = structlog.get_logger()
 
 
 class TrialRetrievalAgent:
-    """Agent for retrieving relevant clinical trials using vector search"""
-    
+    """Agent for retrieving relevant clinical trials using hybrid search (vector + full-text)"""
+
     async def retrieve_trials(
         self,
         patient_profile: PatientProfile,
@@ -21,13 +22,17 @@ class TrialRetrievalAgent:
         min_score: float = 0.7
     ) -> List[Dict[str, Any]]:
         """
-        Retrieve relevant clinical trials for a patient
-        
+        Retrieve relevant clinical trials for a patient using hybrid search
+
+        Uses either:
+        - Hybrid search (vector + full-text) if enabled via feature flag
+        - Pure vector search as fallback
+
         Args:
             patient_profile: Patient profile
             limit: Maximum number of trials to retrieve
             min_score: Minimum similarity score
-            
+
         Returns:
             List of relevant trials with scores
         """
@@ -35,32 +40,46 @@ class TrialRetrievalAgent:
             logger.info(
                 "Retrieving trials",
                 patient_id=patient_profile.patient_id,
-                limit=limit
-            )
-            
-            # Create search query from patient profile
-            query = self._create_search_query(patient_profile)
-            
-            logger.info("Search query created", query=query[:200])
-            
-            # Generate query embedding
-            query_embedding = await vector_service.generate_query_embedding(query)
-            
-            # Perform vector search
-            trials = await vector_service.vector_search_trials(
-                query_embedding=query_embedding,
                 limit=limit,
-                min_score=min_score
+                hybrid_search_enabled=settings.enable_hybrid_search
             )
-            
-            logger.info(
-                "Trials retrieved",
-                patient_id=patient_profile.patient_id,
-                num_trials=len(trials)
-            )
-            
+
+            # Use hybrid search if enabled (Phase 0.2.1)
+            if settings.enable_hybrid_search:
+                trials = await vector_service.hybrid_search_trials(
+                    patient_profile=patient_profile,
+                    top_k=limit,
+                    vector_weight=settings.hybrid_vector_weight,
+                    text_weight=settings.hybrid_text_weight,
+                    min_score=min_score
+                )
+
+                logger.info(
+                    "Trials retrieved via hybrid search",
+                    patient_id=patient_profile.patient_id,
+                    num_trials=len(trials)
+                )
+            else:
+                # Fallback to pure vector search
+                query = self._create_search_query(patient_profile)
+                logger.info("Search query created", query=query[:200])
+
+                query_embedding = await vector_service.generate_query_embedding(query)
+
+                trials = await vector_service.vector_search_trials(
+                    query_embedding=query_embedding,
+                    limit=limit,
+                    min_score=min_score
+                )
+
+                logger.info(
+                    "Trials retrieved via vector search",
+                    patient_id=patient_profile.patient_id,
+                    num_trials=len(trials)
+                )
+
             return trials
-            
+
         except Exception as e:
             logger.error("Trial retrieval failed", error=str(e))
             raise

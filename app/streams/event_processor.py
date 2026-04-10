@@ -63,17 +63,17 @@ class EventStreamProcessor:
                 })
                 
                 if event_doc:
-                    # Convert to HealthcareEvent model
+                    event_id = event_doc["_id"]
                     event = HealthcareEvent(**event_doc)
-                    
+
                     logger.info(
                         "Processing event from stream",
                         event_type=event.event_type,
                         patient_id=event.patient_id
                     )
-                    
+
                     # Process event through matching pipeline
-                    await matching_service.process_event(event)
+                    await matching_service.process_event(event, event_id)
                     
                 else:
                     # No events to process, wait a bit
@@ -83,20 +83,21 @@ class EventStreamProcessor:
                 logger.error("Error in event processing loop", error=str(e))
                 await asyncio.sleep(5)  # Back off on error
     
-    async def process_event_immediately(self, event: HealthcareEvent):
+    async def process_event_immediately(self, event: HealthcareEvent, event_id=None):
         """
         Process a single event immediately (for API calls)
-        
+
         Args:
             event: Healthcare event to process
+            event_id: MongoDB _id of the persisted event, used to mark it processed
         """
         logger.info(
             "Processing event immediately",
             event_type=event.event_type,
             patient_id=event.patient_id
         )
-        
-        await matching_service.process_event(event)
+
+        await matching_service.process_event(event, event_id)
 
 
 # Global event processor instance

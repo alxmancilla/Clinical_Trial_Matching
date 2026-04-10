@@ -1,17 +1,72 @@
 """
 Seed clinical trial data for demo
+Enhanced with comprehensive searchable text fields for hybrid search (Phase 0.2.1)
 """
 from datetime import datetime
 from typing import List, Dict, Any
 
 
+def build_criteria_text(trial: Dict[str, Any]) -> str:
+    """
+    Build comprehensive searchable text from trial data for hybrid search.
+    Combines all relevant fields into a single searchable string.
+    """
+    text_parts = []
+
+    # Add title
+    if trial.get("title"):
+        text_parts.append(trial["title"])
+
+    # Add condition
+    if trial.get("condition"):
+        text_parts.append(trial["condition"])
+
+    # Add phase
+    if trial.get("phase"):
+        text_parts.append(f"Phase {trial['phase']}")
+
+    # Add intervention/treatment
+    if trial.get("intervention"):
+        text_parts.append(trial["intervention"])
+
+    # Add sponsor
+    if trial.get("sponsor"):
+        text_parts.append(trial["sponsor"])
+
+    # Add inclusion criteria
+    if trial.get("inclusion_criteria"):
+        if isinstance(trial["inclusion_criteria"], list):
+            text_parts.extend(trial["inclusion_criteria"])
+        else:
+            text_parts.append(trial["inclusion_criteria"])
+
+    # Add exclusion criteria
+    if trial.get("exclusion_criteria"):
+        if isinstance(trial["exclusion_criteria"], list):
+            text_parts.extend(trial["exclusion_criteria"])
+        else:
+            text_parts.append(trial["exclusion_criteria"])
+
+    # Add biomarker requirements
+    if trial.get("biomarker_requirements"):
+        biomarkers = trial["biomarker_requirements"]
+        if isinstance(biomarkers, dict):
+            for marker, value in biomarkers.items():
+                text_parts.append(f"{marker} {value}")
+        elif isinstance(biomarkers, list):
+            text_parts.extend(biomarkers)
+
+    # Combine all parts
+    return " ".join(text_parts)
+
+
 def get_demo_trials() -> List[Dict[str, Any]]:
-    """Get demo clinical trial data"""
-    return [
+    """Get demo clinical trial data with comprehensive searchable text fields"""
+    trials = [
         {
             "_id": "trial_101",
+            "trial_id": "trial_101",
             "title": "Checkpoint Inhibitor Trial for Advanced NSCLC",
-            "criteria_text": "Phase III trial evaluating pembrolizumab in stage IV non-small cell lung cancer patients with PD-L1 expression >50% who have not received prior PD-1/PD-L1 therapy. Patients must have completed platinum-based chemotherapy.",
             "inclusion_criteria": [
                 "Stage IV non-small cell lung cancer",
                 "PD-L1 expression ≥50%",
@@ -27,6 +82,11 @@ def get_demo_trials() -> List[Dict[str, Any]]:
             ],
             "phase": "III",
             "condition": "non-small cell lung cancer",
+            "intervention": "pembrolizumab",
+            "sponsor": "Academic Medical Center",
+            "biomarker_requirements": {
+                "PD-L1": "≥50%"
+            },
             "metadata": {
                 "sponsor": "Academic Medical Center",
                 "location": "Multiple sites"
@@ -36,8 +96,8 @@ def get_demo_trials() -> List[Dict[str, Any]]:
         },
         {
             "_id": "trial_102",
+            "trial_id": "trial_102",
             "title": "Combination Immunotherapy for NSCLC",
-            "criteria_text": "Phase II study of nivolumab plus ipilimumab in stage IIIB-IV NSCLC patients with PD-L1 <50%. Patients may have received up to one prior line of systemic therapy.",
             "inclusion_criteria": [
                 "Stage IIIB or IV non-small cell lung cancer",
                 "PD-L1 expression <50%",
@@ -52,6 +112,11 @@ def get_demo_trials() -> List[Dict[str, Any]]:
             ],
             "phase": "II",
             "condition": "non-small cell lung cancer",
+            "intervention": "nivolumab plus ipilimumab",
+            "sponsor": "Pharmaceutical Company",
+            "biomarker_requirements": {
+                "PD-L1": "<50%"
+            },
             "metadata": {
                 "sponsor": "Pharmaceutical Company",
                 "location": "US and Europe"
@@ -61,8 +126,8 @@ def get_demo_trials() -> List[Dict[str, Any]]:
         },
         {
             "_id": "trial_103",
+            "trial_id": "trial_103",
             "title": "Second-Line Immunotherapy After Checkpoint Inhibitor",
-            "criteria_text": "Phase I/II trial for advanced NSCLC patients who have progressed on prior PD-1/PD-L1 therapy. Evaluating novel combination with targeted therapy.",
             "inclusion_criteria": [
                 "Advanced non-small cell lung cancer",
                 "Prior PD-1 or PD-L1 inhibitor therapy",
@@ -77,6 +142,8 @@ def get_demo_trials() -> List[Dict[str, Any]]:
             ],
             "phase": "I/II",
             "condition": "non-small cell lung cancer",
+            "intervention": "novel immunotherapy combination",
+            "sponsor": "Biotech Company",
             "metadata": {
                 "sponsor": "Biotech Company",
                 "location": "Select US sites"
@@ -86,8 +153,8 @@ def get_demo_trials() -> List[Dict[str, Any]]:
         },
         {
             "_id": "trial_201",
+            "trial_id": "trial_201",
             "title": "BRAF/MEK Inhibitor Combination for Melanoma",
-            "criteria_text": "Phase III study of dabrafenib plus trametinib in BRAF V600-mutant melanoma patients who have progressed on prior BRAF-targeted therapy.",
             "inclusion_criteria": [
                 "Unresectable or metastatic melanoma",
                 "BRAF V600E or V600K mutation",
@@ -102,6 +169,11 @@ def get_demo_trials() -> List[Dict[str, Any]]:
             ],
             "phase": "III",
             "condition": "melanoma",
+            "intervention": "dabrafenib plus trametinib",
+            "sponsor": "Pharmaceutical Company",
+            "biomarker_requirements": {
+                "BRAF": "V600E or V600K mutation"
+            },
             "metadata": {
                 "sponsor": "Pharmaceutical Company",
                 "location": "Global"
@@ -111,8 +183,8 @@ def get_demo_trials() -> List[Dict[str, Any]]:
         },
         {
             "_id": "trial_301",
+            "trial_id": "trial_301",
             "title": "HER2-Targeted Therapy for Breast Cancer",
-            "criteria_text": "Phase II trial of novel HER2-targeted antibody-drug conjugate in HER2-positive breast cancer patients with prior trastuzumab exposure.",
             "inclusion_criteria": [
                 "HER2-positive breast cancer",
                 "Prior trastuzumab therapy",
@@ -127,6 +199,11 @@ def get_demo_trials() -> List[Dict[str, Any]]:
             ],
             "phase": "II",
             "condition": "breast cancer",
+            "intervention": "HER2-targeted antibody-drug conjugate",
+            "sponsor": "Academic Center",
+            "biomarker_requirements": {
+                "HER2": "positive"
+            },
             "metadata": {
                 "sponsor": "Academic Center",
                 "location": "US"
@@ -136,8 +213,8 @@ def get_demo_trials() -> List[Dict[str, Any]]:
         },
         {
             "_id": "trial_104",
+            "trial_id": "trial_104",
             "title": "Pembrolizumab Monotherapy for PD-L1 High NSCLC",
-            "criteria_text": "Phase III study of pembrolizumab monotherapy in treatment-naive stage IV NSCLC patients with PD-L1 ≥50%. This trial is designed for patients who have completed platinum-based chemotherapy and are now eligible for immunotherapy.",
             "inclusion_criteria": [
                 "Stage IV non-small cell lung cancer",
                 "PD-L1 expression ≥50%",
@@ -154,6 +231,11 @@ def get_demo_trials() -> List[Dict[str, Any]]:
             ],
             "phase": "III",
             "condition": "non-small cell lung cancer",
+            "intervention": "pembrolizumab",
+            "sponsor": "Major Pharmaceutical Company",
+            "biomarker_requirements": {
+                "PD-L1": "≥50%"
+            },
             "metadata": {
                 "sponsor": "Major Pharmaceutical Company",
                 "location": "US, Canada, Europe"
@@ -163,8 +245,8 @@ def get_demo_trials() -> List[Dict[str, Any]]:
         },
         {
             "_id": "trial_105",
+            "trial_id": "trial_105",
             "title": "Nivolumab Plus Chemotherapy for Advanced NSCLC",
-            "criteria_text": "Phase III trial combining nivolumab with platinum-doublet chemotherapy in stage IIIB-IV NSCLC patients with PD-L1 <50%. Designed for patients with 0-1 prior systemic therapies.",
             "inclusion_criteria": [
                 "Stage IIIB or IV non-small cell lung cancer",
                 "PD-L1 expression <50%",
@@ -181,6 +263,11 @@ def get_demo_trials() -> List[Dict[str, Any]]:
             ],
             "phase": "III",
             "condition": "non-small cell lung cancer",
+            "intervention": "nivolumab plus platinum-doublet chemotherapy",
+            "sponsor": "Bristol Myers Squibb",
+            "biomarker_requirements": {
+                "PD-L1": "<50%"
+            },
             "metadata": {
                 "sponsor": "Bristol Myers Squibb",
                 "location": "Global"
@@ -190,8 +277,8 @@ def get_demo_trials() -> List[Dict[str, Any]]:
         },
         {
             "_id": "trial_202",
+            "trial_id": "trial_202",
             "title": "Novel BRAF/MEK Combination After Progression",
-            "criteria_text": "Phase II study evaluating next-generation BRAF/MEK inhibitor combination in BRAF V600-mutant melanoma patients who have progressed on prior BRAF-targeted therapy. Designed for patients with unresectable stage IV disease.",
             "inclusion_criteria": [
                 "Unresectable or metastatic melanoma",
                 "BRAF V600E or V600K mutation confirmed",
@@ -208,6 +295,11 @@ def get_demo_trials() -> List[Dict[str, Any]]:
             ],
             "phase": "II",
             "condition": "melanoma",
+            "intervention": "next-generation BRAF/MEK inhibitor combination",
+            "sponsor": "Novartis",
+            "biomarker_requirements": {
+                "BRAF": "V600E or V600K mutation"
+            },
             "metadata": {
                 "sponsor": "Novartis",
                 "location": "US, Australia, Europe"
@@ -217,8 +309,8 @@ def get_demo_trials() -> List[Dict[str, Any]]:
         },
         {
             "_id": "trial_203",
+            "trial_id": "trial_203",
             "title": "Immunotherapy for BRAF-Mutant Melanoma Post-Targeted Therapy",
-            "criteria_text": "Phase III trial of anti-PD-1 therapy in BRAF V600-mutant melanoma patients who have progressed on BRAF/MEK inhibitor combination therapy.",
             "inclusion_criteria": [
                 "Stage IV melanoma with BRAF V600 mutation",
                 "Prior treatment with BRAF inhibitor",
@@ -233,6 +325,11 @@ def get_demo_trials() -> List[Dict[str, Any]]:
             ],
             "phase": "III",
             "condition": "melanoma",
+            "intervention": "anti-PD-1 immunotherapy",
+            "sponsor": "Academic Consortium",
+            "biomarker_requirements": {
+                "BRAF": "V600 mutation"
+            },
             "metadata": {
                 "sponsor": "Academic Consortium",
                 "location": "US"
@@ -242,8 +339,8 @@ def get_demo_trials() -> List[Dict[str, Any]]:
         },
         {
             "_id": "trial_302",
+            "trial_id": "trial_302",
             "title": "Next-Generation HER2 ADC for Breast Cancer",
-            "criteria_text": "Phase II trial of novel HER2-targeted antibody-drug conjugate in HER2-positive breast cancer patients who have received prior trastuzumab and pertuzumab.",
             "inclusion_criteria": [
                 "HER2-positive breast cancer (IHC 3+ or FISH+)",
                 "Prior trastuzumab therapy",
@@ -261,6 +358,11 @@ def get_demo_trials() -> List[Dict[str, Any]]:
             ],
             "phase": "II",
             "condition": "breast cancer",
+            "intervention": "HER2-targeted antibody-drug conjugate",
+            "sponsor": "Daiichi Sankyo",
+            "biomarker_requirements": {
+                "HER2": "positive (IHC 3+ or FISH+)"
+            },
             "metadata": {
                 "sponsor": "Daiichi Sankyo",
                 "location": "Global"
@@ -270,8 +372,8 @@ def get_demo_trials() -> List[Dict[str, Any]]:
         },
         {
             "_id": "trial_106",
+            "trial_id": "trial_106",
             "title": "Platinum-Based Chemotherapy Rechallenge for NSCLC",
-            "criteria_text": "Phase II study of platinum rechallenge in stage IV NSCLC patients who responded to initial platinum-based chemotherapy and now have disease progression.",
             "inclusion_criteria": [
                 "Stage IV non-small cell lung cancer",
                 "Prior response to platinum-based chemotherapy (cisplatin or carboplatin)",
@@ -287,6 +389,8 @@ def get_demo_trials() -> List[Dict[str, Any]]:
             ],
             "phase": "II",
             "condition": "non-small cell lung cancer",
+            "intervention": "platinum-based chemotherapy rechallenge",
+            "sponsor": "Academic Medical Center",
             "metadata": {
                 "sponsor": "Academic Medical Center",
                 "location": "US"
@@ -295,4 +399,10 @@ def get_demo_trials() -> List[Dict[str, Any]]:
             "created_at": datetime.utcnow()
         }
     ]
+
+    # Generate criteria_text for all trials
+    for trial in trials:
+        trial["criteria_text"] = build_criteria_text(trial)
+
+    return trials
 
