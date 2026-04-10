@@ -58,7 +58,8 @@ Provide your response as JSON with the following structure:
   "inclusion_not_met": ["list of inclusion criteria NOT met"],
   "exclusion_violated": ["list of exclusion criteria violated"],
   "reasoning": "detailed explanation of the decision",
-  "confidence": 0.0-1.0
+  "confidence": 0.0-1.0,
+  "explanation": "2-3 sentence physician-facing summary of the eligibility decision, citing the most important clinical factors"
 }}""")
         ])
         

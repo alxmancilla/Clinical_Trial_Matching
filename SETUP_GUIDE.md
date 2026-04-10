@@ -140,8 +140,9 @@ MONGODB_DB_NAME=demo_ctm
 
 # Grove AI (OpenAI-compatible endpoint)
 # Note: Uses custom 'api-key' header (see GROVE_API_INTEGRATION.md)
+# Set the BASE URL — do NOT append /chat/completions (auto-stripped if present)
 GROVE_API_KEY=your-actual-grove-api-key-here
-GROVE_ENDPOINT=https://grove-gateway-prod.azure-api.net/grove-foundry-prod/openai/v1/chat/completions
+GROVE_ENDPOINT=https://grove-gateway-prod.azure-api.net/grove-foundry-prod/openai/v1
 OPENAI_MODEL=gpt-4o
 
 # Voyage AI (via MongoDB AI endpoint)
@@ -337,7 +338,23 @@ asyncio.run(setup_indexes())
 
 ## Step 7: Run the Demo
 
-### Execute Demo Script
+### Option A — Streamlit UI (recommended)
+
+```bash
+streamlit run streamlit_app.py
+```
+
+Opens at `http://localhost:8501`. Follow the five tabs in order:
+
+1. **Setup** — seeds 6 demo patients and 11 trials (generates embeddings via Voyage AI)
+2. **Patients** — browse patient profiles and biomarkers
+3. **Trials** — browse all 11 trials with inclusion/exclusion criteria
+4. **Events** — fire events one at a time or all at once; watch the processing log
+5. **Matches** — view eligibility results, scores, and AI explanations per patient
+
+The Events tab shows a queue of 9 events covering all three event types (LAB_RESULT, DIAGNOSIS, PRESCRIPTION).
+
+### Option B — CLI demo
 
 ```bash
 python run_demo.py
@@ -346,52 +363,22 @@ python run_demo.py
 This will:
 1. Connect to MongoDB Atlas
 2. Clear existing data
-3. Insert demo patients (4 patients with detailed clinical profiles)
-4. Insert demo trials (11 trials) with 1024-dimension embeddings
-5. Simulate 5 healthcare events (prescriptions, labs, diagnoses)
+3. Insert 6 demo patients with detailed clinical profiles
+4. Insert 11 trials with 1024-dimension Voyage AI embeddings
+5. Simulate 9 healthcare events (lab results, diagnoses, prescriptions)
 6. Show real-time matching results with LLM reasoning
-7. **NEW**: Generate pharmacy signals for high-score matches (≥0.7)
+7. Generate pharmacy signals for high-score matches (≥0.7)
 8. Display final summary of all patient matches
 
-### Expected Output
+### Expected Matches After All Events
 
 ```
-Setting up database...
-✓ Inserted 4 patients
-✓ Inserted 11 trials with embeddings (voyage-4-large, 1024 dimensions)
-
-Press Enter to start event simulation...
-
-Event 1/5: PRESCRIPTION for patient_002
-┌─ Incoming Event ─────────────────┐
-│ Type: prescription               │
-│ Patient: patient_002             │
-│ Drug: nivolumab 240mg            │
-└──────────────────────────────────┘
-
-→ Interpreting event with Grove AI...
-→ Updating patient medications...
-→ Retrieving relevant trials (vector search)...
-→ Evaluating eligibility with LLM reasoning...
-
-Matches found: 5
-  ❌ trial_104: excluded (score: 0.35)
-  ❌ trial_103: excluded (score: 0.32)
-  ...
-
-Final Summary - All Patient Matches
-
-patient_001: 5 matches
-  • trial_103: excluded (score: 0.30)
-  • trial_101: excluded (score: 0.26)
-  ...
-
-patient_003: 3 matches
-  • trial_203: eligible (score: 0.76) ✅
-  • trial_202: excluded (score: 0.32)
-  • trial_201: excluded (score: 0.28)
-
-✓ Demo completed successfully!
+patient_001 → trial_101 ✅  trial_104 ✅
+patient_002 → trial_102 ✅  trial_105 ✅
+patient_003 → trial_103 ✅
+patient_004 → trial_201 ✅  trial_202 ✅  trial_203 ✅
+patient_005 → trial_301 ✅  trial_302 ✅
+patient_006 → trial_101 ✅  trial_104 ✅
 ```
 
 ## Step 8: Start API Server

@@ -4,12 +4,14 @@
 
 The Real-Time AI Clinical Trial Matching Platform implements an event-driven streaming architecture that continuously evaluates patient eligibility for clinical trials. **Now with pharmacy-based recruitment workflow and <3s real-time latency through two-stage filtering and MongoDB 8-based caching.**
 
-## Key Architectural Features (Updated March 2026)
+## Key Architectural Features (Updated April 2026)
 
 - **Two-Stage Filtering**: Fast pre-filter (<500ms) + parallel LLM evaluation (<3s total)
-- **MongoDB 8 Only**: No Redis dependency - all caching via TTL indexes
+- **Reduced LLM Round-Trips**: Event interpretation skipped for structured events; eligibility + explanation combined into one LLM call per trial
+- **Fully Parallel Match Generation**: Eligibility evaluation and explanation generation both run via `asyncio.gather`
+- **MongoDB 8 Only**: No Redis dependency — all caching via TTL indexes
 - **Pharmacy Recruitment**: Complete workflow from signal → enrollment → revenue tracking
-- **High Concurrency**: Optimized for 1,500+ concurrent pharmacy connections
+- **Streamlit UI**: Interactive 5-tab demo interface (primary demo path)
 - **Real-Time Observability**: Prometheus metrics for latency, throughput, and cache hit rates
 
 ## Architecture Diagram
@@ -74,8 +76,9 @@ The Real-Time AI Clinical Trial Matching Platform implements an event-driven str
 │                                                                 │
 │  ┌──────────────────────────────────────────────────────┐     │
 │  │  1. Event Interpretation Agent                       │     │
-│  │     - Parse clinical significance                    │     │
-│  │     - Extract key findings                           │     │
+│  │     - Structured events (LAB_RESULT, DIAGNOSIS,      │     │
+│  │       PRESCRIPTION): fast rule-based path (no LLM)  │     │
+│  │     - Freetext events only: LLM interpretation       │     │
 │  └──────────────────┬───────────────────────────────────┘     │
 │                     ▼                                           │
 │  ┌──────────────────────────────────────────────────────┐     │
@@ -87,28 +90,25 @@ The Real-Time AI Clinical Trial Matching Platform implements an event-driven str
 │  ┌──────────────────────────────────────────────────────┐     │
 │  │  3. Trial Retrieval Agent (with MongoDB Cache)       │     │
 │  │     - Generate search query                          │     │
-│  │     - Vector similarity search                       │     │
+│  │     - Hybrid search (vector + full-text)             │     │
 │  │     - Retrieve top candidates                        │     │
 │  │     - Cache trial embeddings (24h TTL)               │     │
 │  └──────────────────┬───────────────────────────────────┘     │
 │                     ▼                                           │
 │  ┌──────────────────────────────────────────────────────┐     │
 │  │  4. Eligibility Reasoning Agent (Parallel)           │     │
-│  │     - Evaluate inclusion criteria                    │     │
-│  │     - Check exclusion criteria                       │     │
-│  │     - LLM-based reasoning (concurrent)               │     │
+│  │     - Evaluate inclusion/exclusion criteria          │     │
+│  │     - Returns eligibility + physician explanation    │     │
+│  │       in a single LLM call per trial                 │     │
+│  │     - All trials evaluated concurrently              │     │
 │  └──────────────────┬───────────────────────────────────┘     │
 │                     ▼                                           │
 │  ┌──────────────────────────────────────────────────────┐     │
-│  │  5. Scoring Agent                                    │     │
-│  │     - Calculate match probability                    │     │
-│  │     - Determine status                               │     │
-│  └──────────────────┬───────────────────────────────────┘     │
-│                     ▼                                           │
-│  ┌──────────────────────────────────────────────────────┐     │
-│  │  6. Explanation Agent                                │     │
-│  │     - Generate physician explanation                 │     │
-│  │     - Summarize decision factors                     │     │
+│  │  5. Match Generation (Parallel)                      │     │
+│  │     - Score calculation (rule-based, no LLM)         │     │
+│  │     - Status determination                           │     │
+│  │     - Reuses explanation from step 4                 │     │
+│  │     - All matches built concurrently                 │     │
 │  └──────────────────────────────────────────────────────┘     │
 └────────────────────────┬────────────────────────────────────────┘
                          │
@@ -180,57 +180,60 @@ The Real-Time AI Clinical Trial Matching Platform implements an event-driven str
 
 ## Component Details
 
-### 0. Two-Stage Filtering Pipeline (NEW - Phase 0.2)
+### 0. LLM Cost Reduction Pipeline
 
-**Technology**: FastPreFilterAgent + Parallel LLM Evaluation
+**Technology**: FastPreFilterAgent + structured-event fast path + combined eligibility/explanation prompt
+
+**Fast Path: Structured Event Interpretation**
+
+All three demo event types (LAB_RESULT, DIAGNOSIS, PRESCRIPTION) have structured key/value data fields. The EventInterpretationAgent detects these and uses a rule-based fallback instead of calling the LLM:
+
+```python
+_STRUCTURED_TYPES = {EventType.LAB_RESULT, EventType.DIAGNOSIS, EventType.PRESCRIPTION}
+
+async def interpret_event(self, event):
+    if event.event_type in _STRUCTURED_TYPES:
+        return self._fallback_interpretation(event)  # no LLM call
+    ...
+```
 
 **Stage 1: Fast Pre-Filter (<500ms)**
 
-**Responsibilities**:
-- Rule-based eligibility checks before expensive LLM calls
-- Eliminates 80% of candidates
-- Zero API cost (no LLM calls)
-
-**Checks Performed**:
+Rule-based eligibility checks before any LLM call:
 - Age range validation
 - Diagnosis matching (exact + fuzzy)
 - Required biomarker presence
 - Exclusion criteria (prior therapies, conditions)
 
-**Implementation**:
+Eliminates non-matching trials at zero API cost.
+
+**Stage 2: Parallel LLM Evaluation — eligibility + explanation in one call**
+
+Each trial requires only one LLM call. The eligibility prompt returns an `"explanation"` field alongside the decision, eliminating the separate ExplanationAgent round-trip:
+
 ```python
-class FastPreFilterAgent:
-    async def filter_trials(
-        self,
-        patient: PatientProfile,
-        trials: List[ClinicalTrial]
-    ) -> List[PreFilterResult]:
-        # Rule-based checks in <500ms
-        # Returns only trials that pass all checks
+# eligibility_agent.py prompt asks for:
+# { "eligible": ..., "inclusion_met": [...], "exclusion_violated": [...],
+#   "reasoning": ..., "confidence": ...,
+#   "explanation": "2-3 sentence physician-facing summary" }
+
+# _generate_matches_node uses explanation from eligibility result:
+explanation = eligibility_result.get("explanation") or await explanation_agent.generate_explanation(...)
 ```
 
-**Stage 2: Parallel LLM Evaluation (<3s total)**
-
-**Responsibilities**:
-- Concurrent evaluation of pre-filtered trials
-- Full eligibility reasoning with LLM
-- Detailed explanations and scoring
-
-**Implementation**:
+All trials are evaluated concurrently:
 ```python
-# In langgraph_flow.py
-async def _evaluate_eligibility_node(state: MatchingState):
-    tasks = [
-        agent.evaluate_eligibility(patient, trial)
-        for trial in prefiltered_trials
-    ]
-    results = await asyncio.gather(*tasks)  # Parallel execution
+results = await asyncio.gather(*tasks)
 ```
 
-**Performance Impact**:
-- **Latency**: 5-10s → <3s (60% reduction)
-- **Cost**: 80% reduction in LLM API calls
-- **Throughput**: 3x improvement
+**Net LLM call reduction per event** (vs. original):
+
+| Step | Before | After |
+|---|---|---|
+| Event interpretation | 1 LLM call | 0 (fast path) |
+| Eligibility per trial | 1 LLM call | 1 LLM call (unchanged) |
+| Explanation per trial | 1 LLM call | 0 (embedded in eligibility) |
+| **Total for 5 trials** | **11 calls sequential** | **5 calls parallel** |
 
 ### 1. Event Ingestion Layer
 
@@ -451,21 +454,21 @@ revenue_share = {
 ### Event Processing Flow
 
 ```
-1. Event arrives → POST /api/v1/events
-2. Event stored → MongoDB events collection
-3. Stream processor detects → Change stream trigger
-4. Patient enrichment → Lookup patient data
-5. Patient update → Merge new data
-6. Agent pipeline starts → LangGraph workflow
-7. Event interpretation → Extract clinical meaning
-8. Patient state update → Normalize profile
-9. Trial retrieval → Vector search
-10. Eligibility evaluation → LLM reasoning
-11. Score calculation → Combine signals
-12. Explanation generation → Human-readable output
-13. Results persistence → trial_matches collection
-14. Memory storage → agent_memory collection
-15. API response → Return matches
+1.  Event arrives → POST /api/v1/events  (or Streamlit UI)
+2.  Event stored → MongoDB events collection
+3.  Stream processor detects → immediate processing
+4.  Agent pipeline starts → LangGraph 6-node workflow
+5.  Event interpretation → fast rule-based path for structured events
+6.  Patient state update → fetch + normalize profile from MongoDB
+7.  Trial retrieval → hybrid search (vector + full-text)
+8.  Pre-filter → rule-based exclusion of non-matching trials (no LLM)
+9.  Eligibility evaluation → parallel LLM calls, one per trial
+                              (returns eligibility + explanation in same call)
+10. Match generation → parallel scoring + status determination
+11. Results persistence → trial_matches collection (upsert)
+12. Pharmacy signals → generated for matches with score ≥ 0.7
+13. Event marked processed → events.processed = true
+14. API / Streamlit response → return matches
 ```
 
 ### Vector Search Flow
@@ -490,15 +493,15 @@ Patient Profile → Text Summary → Voyage AI Embedding
 - **Event Processing**: Multiple stream processors with partitioning
 - **Agent Pipeline**: Parallel execution for multiple patients
 
-### Performance Optimization (Updated Phase 0.2)
+### Performance Optimization (Updated April 2026)
 
-- **MongoDB Caching**: TTL indexes for patient profiles and trial embeddings (no Redis)
-- **Two-Stage Filtering**: Fast pre-filter + parallel LLM evaluation
-- **Batch Processing**: Group events for bulk processing
-- **Async I/O**: Non-blocking database and API calls
-- **Connection Pooling**: maxPoolSize=100 for 1,500+ concurrent connections
-- **Parallel Execution**: asyncio.gather for concurrent trial evaluation
-- **WiredTiger Cache**: 50% of RAM (32GB on M60 tier) for hot data
+- **Skip event interpretation LLM**: Structured event types (LAB_RESULT, DIAGNOSIS, PRESCRIPTION) bypass the LLM entirely — saves one round-trip per event
+- **Combined eligibility + explanation**: Single LLM call per trial returns both the eligibility decision and the physician-facing explanation; the ExplanationAgent is only invoked as a fallback
+- **Fully parallel match generation**: `asyncio.gather` used in both the eligibility node and the match-generation node
+- **Two-Stage Filtering**: Fast rule-based pre-filter eliminates non-matching trials before any LLM call
+- **MongoDB Caching**: TTL indexes for trial embeddings (24h) and patient profiles (1h); no Redis dependency
+- **Async I/O**: Non-blocking database and API calls throughout
+- **Connection Pooling**: Persistent `httpx.AsyncClient` shared across embedding requests
 
 ### High Availability
 
@@ -573,6 +576,6 @@ Patient Profile → Text Summary → Voyage AI Embedding
 
 ---
 
-**Last Updated**: 2024-01-15
-**Version**: 1.0.0
+**Last Updated**: 2026-04-10
+**Version**: 1.2.0
 

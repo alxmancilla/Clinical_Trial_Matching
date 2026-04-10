@@ -75,6 +75,19 @@ DEMO_EVENTS = [
         "patient_id": "patient_001",
         "data": {"PD-L1": "65%", "note": "repeat biopsy confirms high PD-L1"},
     },
+    # patient_001 — supportive care prescription (safe for IO trials)
+    {
+        "label": "Dexamethasone 4mg prescribed (supportive care)",
+        "event_type": EventType.PRESCRIPTION,
+        "patient_id": "patient_001",
+        "data": {
+            "drug": "dexamethasone",
+            "dose": "4mg",
+            "route": "oral",
+            "indication": "anti-inflammatory supportive care",
+            "note": "short course, does not affect immunotherapy eligibility",
+        },
+    },
     # patient_002 — Stage IV metastases confirmed → should match trial_102, trial_105
     {
         "label": "Stage IV NSCLC with metastases confirmed",
@@ -100,12 +113,38 @@ DEMO_EVENTS = [
         "patient_id": "patient_004",
         "data": {"BRAF": "V600E mutation confirmed", "LDH": "normal"},
     },
+    # patient_004 — bone protection prescription (safe for melanoma trials)
+    {
+        "label": "Zoledronic acid 4mg IV prescribed (bone protection)",
+        "event_type": EventType.PRESCRIPTION,
+        "patient_id": "patient_004",
+        "data": {
+            "drug": "zoledronic acid",
+            "dose": "4mg",
+            "route": "IV",
+            "indication": "bone metastasis prophylaxis",
+            "note": "bisphosphonate; does not affect BRAF/MEK or immunotherapy eligibility",
+        },
+    },
     # patient_005 — HER2 IHC 3+ and LVEF confirmed → should match trial_301, trial_302
     {
         "label": "HER2 IHC 3+ and LVEF 65% confirmed",
         "event_type": EventType.LAB_RESULT,
         "patient_id": "patient_005",
         "data": {"HER2": "IHC 3+", "LVEF": "65%", "ER": "positive", "PR": "positive"},
+    },
+    # patient_005 — hormone therapy prescription (safe for HER2-targeted ADC trials)
+    {
+        "label": "Fulvestrant 500mg prescribed (hormone therapy)",
+        "event_type": EventType.PRESCRIPTION,
+        "patient_id": "patient_005",
+        "data": {
+            "drug": "fulvestrant",
+            "dose": "500mg",
+            "route": "IM",
+            "indication": "ER+ hormone receptor suppression",
+            "note": "not a HER2-targeted agent; does not affect ADC trial eligibility",
+        },
     },
     # patient_006 — newly diagnosed, high PD-L1 → should match trial_101, trial_104
     {

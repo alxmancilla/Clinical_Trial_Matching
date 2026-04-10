@@ -150,18 +150,21 @@ Each patient is pre-positioned to be eligible for one or more trials after their
 | trial_301 | HER2-Targeted ADC | Breast Cancer | II |
 | trial_302 | Next-Generation HER2 ADC | Breast Cancer | II |
 
-### Demo Event Sequence (6)
+### Demo Event Sequence (9)
 
-Events update biomarker values and confirm diagnoses — they do not add drugs that would trigger exclusion criteria.
+Events use all three EventType values: LAB_RESULT, DIAGNOSIS, and PRESCRIPTION. Prescriptions are supportive-care drugs that do not appear as exclusion criteria in any trial.
 
-| # | Type | Patient | What it confirms |
+| # | Type | Patient | What it does |
 |---|---|---|---|
 | 1 | LAB_RESULT | patient_001 | PD-L1 updated to 65% → eligible for trial_101, trial_104 |
-| 2 | DIAGNOSIS | patient_002 | Stage IV NSCLC with metastases → eligible for trial_102, trial_105 |
-| 3 | LAB_RESULT | patient_003 | Progression confirmed after pembrolizumab → eligible for trial_103 |
-| 4 | LAB_RESULT | patient_004 | BRAF V600E reconfirmed, progression on dabrafenib → eligible for trial_201, trial_202, trial_203 |
-| 5 | LAB_RESULT | patient_005 | HER2 IHC 3+, LVEF 65% → eligible for trial_301, trial_302 |
-| 6 | DIAGNOSIS | patient_006 | Stage IV NSCLC, PD-L1 75%, treatment-naïve → eligible for trial_101, trial_104 |
+| 2 | PRESCRIPTION | patient_001 | Dexamethasone 4mg (supportive care) — safe for IO trials |
+| 3 | DIAGNOSIS | patient_002 | Stage IV NSCLC with metastases → eligible for trial_102, trial_105 |
+| 4 | LAB_RESULT | patient_003 | Progression confirmed after pembrolizumab → eligible for trial_103 |
+| 5 | LAB_RESULT | patient_004 | BRAF V600E reconfirmed, progression on dabrafenib → eligible for trial_201, trial_202, trial_203 |
+| 6 | PRESCRIPTION | patient_004 | Zoledronic acid 4mg IV (bone protection) — safe for melanoma trials |
+| 7 | LAB_RESULT | patient_005 | HER2 IHC 3+, LVEF 65% → eligible for trial_301, trial_302 |
+| 8 | PRESCRIPTION | patient_005 | Fulvestrant 500mg IM (hormone therapy) — not a HER2 agent, safe for ADC trials |
+| 9 | DIAGNOSIS | patient_006 | Stage IV NSCLC, PD-L1 75%, treatment-naïve → eligible for trial_101, trial_104 |
 
 ### Expected Match Summary
 
@@ -258,6 +261,8 @@ See `PHARMACY_API_GUIDE.md` for full reference.
 
 ```
 Event Interpretation Agent
+  └── Structured events (LAB_RESULT / DIAGNOSIS / PRESCRIPTION):
+      fast rule-based path — no LLM call
         ↓
 Patient State Agent
         ↓
@@ -265,12 +270,16 @@ Trial Retrieval Agent  ←── Hybrid search (vector + full-text)
         ↓
 Fast Pre-Filter        ←── Rule-based checks, no LLM cost
         ↓
-Eligibility Reasoning Agent  ←── Parallel LLM evaluation
+Eligibility Reasoning Agent
+  └── Parallel LLM evaluation (asyncio.gather)
+  └── Returns eligibility decision + physician explanation
+      in a single call per trial
         ↓
-Scoring Agent
-        ↓
-Explanation Agent
+Match Generation       ←── Parallel scoring + status; reuses
+                           explanation from eligibility call
 ```
+
+**LLM calls per event**: 0 (event interp, fast path) + N parallel (eligibility, N = trials that pass pre-filter) + 0 (explanations, embedded in eligibility call)
 
 **Scoring formula**: `score = 0.7 × (eligibility_base × confidence) + 0.3 × vector_score`
 

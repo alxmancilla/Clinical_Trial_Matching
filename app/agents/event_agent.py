@@ -51,28 +51,37 @@ Provide your response in JSON format with keys: clinical_significance, treatment
         
         self.chain = self.prompt | self.llm
     
+    # Structured event types whose data fields are self-describing — no LLM needed.
+    _STRUCTURED_TYPES = {EventType.LAB_RESULT, EventType.DIAGNOSIS, EventType.PRESCRIPTION}
+
     async def interpret_event(self, event: HealthcareEvent) -> Dict[str, Any]:
         """
-        Interpret a healthcare event
-        
-        Args:
-            event: Healthcare event to interpret
-            
-        Returns:
-            Dictionary containing interpretation results
+        Interpret a healthcare event.
+
+        For structured event types (LAB_RESULT, DIAGNOSIS, PRESCRIPTION) the
+        event data already contains explicit key/value fields, so we use the
+        fast rule-based fallback and skip the LLM round-trip entirely.
         """
-        try:
+        if event.event_type in self._STRUCTURED_TYPES:
             logger.info(
-                "Interpreting event",
+                "Event interpretation: using fast path (structured event)",
                 event_type=event.event_type,
                 patient_id=event.patient_id
             )
-            
+            return self._fallback_interpretation(event)
+
+        try:
+            logger.info(
+                "Interpreting event via LLM",
+                event_type=event.event_type,
+                patient_id=event.patient_id
+            )
+
             response = await self.chain.ainvoke({
                 "event_type": event.event_type,
                 "event_data": str(event.data)
             })
-            
+
             # Parse response
             interpretation = self._parse_response(response.content)
 
@@ -90,7 +99,7 @@ Provide your response in JSON format with keys: clinical_significance, treatment
             )
 
             return interpretation
-            
+
         except Exception as e:
             logger.error("Event interpretation failed", error=str(e))
             return self._fallback_interpretation(event)

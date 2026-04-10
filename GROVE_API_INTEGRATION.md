@@ -16,7 +16,9 @@ MongoDB AI provides Voyage embeddings through a unified endpoint. We use **direc
 
 ```env
 GROVE_API_KEY=your-grove-api-key-here
-GROVE_ENDPOINT=https://grove-gateway-prod.azure-api.net/grove-foundry-prod/openai/v1/chat/completions
+# Set to the BASE URL — do NOT include /chat/completions
+# The app strips that suffix automatically if it's accidentally included.
+GROVE_ENDPOINT=https://grove-gateway-prod.azure-api.net/grove-foundry-prod/openai/v1
 OPENAI_MODEL=gpt-4o
 
 VOYAGE_API_KEY=your-voyage-api-key-here
@@ -28,9 +30,12 @@ VOYAGE_ENDPOINT=https://ai.mongodb.com/v1/embeddings
 | Aspect | Standard OpenAI | Grove AI |
 |--------|----------------|----------|
 | **Authentication Header** | `Authorization: Bearer {key}` | `api-key: {key}` |
-| **Endpoint** | `https://api.openai.com/v1/chat/completions` | Custom Grove endpoint |
+| **Endpoint** | `https://api.openai.com/v1` | Custom Grove base URL |
 | **Token Parameter** | `max_tokens` | `max_completion_tokens` |
 | **API Key Format** | Starts with `sk-` | Custom format |
+| **URL config** | Full completions path | Base URL only — app appends `/chat/completions` |
+
+**Auto-normalization**: `app/config.py` includes a `@field_validator` that automatically strips `/chat/completions` from `GROVE_ENDPOINT` if it is accidentally set to the full path, so both formats work.
 
 ## Implementation Details
 

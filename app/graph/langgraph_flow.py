@@ -208,47 +208,38 @@ class ClinicalTrialMatchingWorkflow:
             return {"errors": [f"Eligibility evaluation failed: {str(e)}"]}
 
     async def _generate_matches_node(self, state: MatchingState) -> Dict[str, Any]:
-        """Node: Generate final match results with scores and explanations"""
+        """Node: Generate final match results with scores and explanations (parallel)"""
         try:
             logger.info("Node: Generating matches")
-            matches = []
 
-            for i, eligibility_result in enumerate(state["eligibility_results"]):
+            # Index trials by id for O(1) lookup
+            trials_by_id = {t["_id"]: t for t in state["candidate_trials"]}
+
+            async def _build_match(eligibility_result: Dict[str, Any]) -> Dict[str, Any] | None:
                 trial_id = eligibility_result["trial_id"]
-                vector_score = eligibility_result["vector_score"]
-
-                # Find corresponding trial
-                trial = next(
-                    (t for t in state["candidate_trials"] if t["_id"] == trial_id),
-                    None
-                )
-
+                trial = trials_by_id.get(trial_id)
                 if not trial:
-                    continue
+                    return None
 
-                # Calculate score
+                vector_score = eligibility_result["vector_score"]
                 score = self.scoring_agent.calculate_score(
                     eligibility_result=eligibility_result,
                     vector_score=vector_score
                 )
-
-                # Determine status
                 status = self.scoring_agent.determine_status(
                     eligibility_result=eligibility_result,
                     score=score
                 )
-
-                # Generate explanation
-                explanation = await self.explanation_agent.generate_explanation(
+                # Use explanation already returned by eligibility agent (same LLM call).
+                # Fall back to explanation agent only if the field is missing.
+                explanation = eligibility_result.get("explanation") or await self.explanation_agent.generate_explanation(
                     patient_profile=state["patient_profile"],
                     trial=trial,
                     eligibility_result=eligibility_result,
                     score=score,
                     status=status
                 )
-
-                # Create match record
-                match = {
+                return {
                     "patient_id": state["patient_id"],
                     "trial_id": trial_id,
                     "trial_title": trial.get("title", ""),
@@ -262,7 +253,12 @@ class ClinicalTrialMatchingWorkflow:
                     "confidence": eligibility_result.get("confidence", 0.0)
                 }
 
-                matches.append(match)
+            # Generate all explanations in parallel
+            results = await asyncio.gather(
+                *[_build_match(er) for er in state["eligibility_results"]],
+                return_exceptions=True
+            )
+            matches = [r for r in results if isinstance(r, dict)]
 
             # Sort by score
             matches.sort(key=lambda x: x["score"], reverse=True)

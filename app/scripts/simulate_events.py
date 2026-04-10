@@ -35,6 +35,19 @@ def get_demo_events() -> List[Dict[str, Any]]:
             },
             "description": "Lab: PD-L1 updated to 65% for patient_001"
         },
+        # patient_001: supportive care prescription — safe for IO trials
+        {
+            "event_type": EventType.PRESCRIPTION,
+            "patient_id": "patient_001",
+            "data": {
+                "drug": "dexamethasone",
+                "dose": "4mg",
+                "route": "oral",
+                "indication": "anti-inflammatory supportive care",
+                "note": "short course; does not affect immunotherapy eligibility"
+            },
+            "description": "Prescription: dexamethasone 4mg (supportive care) for patient_001"
+        },
         # patient_002: metastases confirmed → confirms eligibility for trial_102, trial_105
         {
             "event_type": EventType.DIAGNOSIS,
@@ -69,6 +82,19 @@ def get_demo_events() -> List[Dict[str, Any]]:
             },
             "description": "Lab: BRAF V600E reconfirmed, progression on dabrafenib for patient_004"
         },
+        # patient_004: bone protection prescription — safe for melanoma trials
+        {
+            "event_type": EventType.PRESCRIPTION,
+            "patient_id": "patient_004",
+            "data": {
+                "drug": "zoledronic acid",
+                "dose": "4mg",
+                "route": "IV",
+                "indication": "bone metastasis prophylaxis",
+                "note": "bisphosphonate; does not affect BRAF/MEK or immunotherapy eligibility"
+            },
+            "description": "Prescription: zoledronic acid 4mg IV (bone protection) for patient_004"
+        },
         # patient_005: HER2 and cardiac function confirmed → triggers breast cancer trial matching
         {
             "event_type": EventType.LAB_RESULT,
@@ -81,6 +107,19 @@ def get_demo_events() -> List[Dict[str, Any]]:
                 "note": "cardiac workup and receptor status confirmed prior to next-line therapy"
             },
             "description": "Lab: HER2 IHC 3+, LVEF 65% confirmed for patient_005"
+        },
+        # patient_005: hormone therapy prescription — safe for HER2-targeted ADC trials
+        {
+            "event_type": EventType.PRESCRIPTION,
+            "patient_id": "patient_005",
+            "data": {
+                "drug": "fulvestrant",
+                "dose": "500mg",
+                "route": "IM",
+                "indication": "ER+ hormone receptor suppression",
+                "note": "not a HER2-targeted agent; does not affect ADC trial eligibility"
+            },
+            "description": "Prescription: fulvestrant 500mg IM (hormone therapy) for patient_005"
         },
         # patient_006: high PD-L1 newly diagnosed → triggers NSCLC first-line matching
         {
