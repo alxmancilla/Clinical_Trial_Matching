@@ -3,7 +3,7 @@ Clinical Trial Matching — Streamlit Demo UI
 """
 import streamlit as st
 import asyncio
-import nest_asyncio
+import threading
 from datetime import datetime
 
 # ── Page config (must be first Streamlit call) ────────────────────────────────
@@ -15,23 +15,40 @@ st.set_page_config(
 )
 
 # ── Async bridge ──────────────────────────────────────────────────────────────
-# nest_asyncio allows run_until_complete inside Streamlit's thread
-nest_asyncio.apply()
+# Streamlit's server may use uvloop, which nest_asyncio cannot patch.
+# Instead we spin up a single background thread with a plain asyncio event loop
+# and submit all coroutines to it via run_coroutine_threadsafe.  The loop (and
+# the MongoDB connection inside it) persists for the lifetime of the process.
+
+class _AsyncRunner:
+    """Persistent background event loop for running async code from sync Streamlit callbacks."""
+
+    def __init__(self):
+        self._loop = asyncio.new_event_loop()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
+
+    def _run(self):
+        asyncio.set_event_loop(self._loop)
+        self._loop.run_forever()
+
+    def run(self, coro):
+        """Submit a coroutine and block until it completes."""
+        future = asyncio.run_coroutine_threadsafe(coro, self._loop)
+        return future.result()
 
 
 @st.cache_resource
-def _event_loop():
-    """One persistent event loop shared across all Streamlit reruns."""
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-    return loop
+def _runner() -> _AsyncRunner:
+    """One runner (and one event loop) shared across all Streamlit reruns."""
+    return _AsyncRunner()
 
 
 def run_async(coro):
-    return _event_loop().run_until_complete(coro)
+    return _runner().run(coro)
 
 
-# ── App imports (after nest_asyncio) ─────────────────────────────────────────
+# ── App imports ───────────────────────────────────────────────────────────────
 from app.db.mongo_client import mongodb_client
 from app.data.seed_patients import get_demo_patients
 from app.data.seed_trials import get_demo_trials
