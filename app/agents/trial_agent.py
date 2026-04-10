@@ -19,7 +19,7 @@ class TrialRetrievalAgent:
         self,
         patient_profile: PatientProfile,
         limit: int = 10,
-        min_score: float = 0.7
+        min_score: float = 0.3
     ) -> List[Dict[str, Any]]:
         """
         Retrieve relevant clinical trials for a patient using hybrid search

@@ -88,39 +88,40 @@ class VectorSearchService:
         self,
         query_embedding: List[float],
         limit: int = 10,
-        min_score: float = 0.7
+        min_score: float = 0.0
     ) -> List[Dict[str, Any]]:
         """
-        Perform vector search on clinical trials
+        Perform vector search on clinical trials.
+
+        The $match score filter is intentionally omitted from the Atlas pipeline:
+        $vectorSearch already returns the top-N results by similarity via `limit`,
+        and a post-filter $match can silently drop all results when Atlas's
+        vectorSearchScore distribution doesn't align with a fixed threshold.
+        min_score is applied in Python after fetching, so callers can still filter.
 
         Args:
             query_embedding: Query vector embedding
             limit: Maximum number of results
-            min_score: Minimum similarity score threshold
+            min_score: Minimum similarity score (applied in Python, not in pipeline)
 
         Returns:
             List of matching trials with scores
         """
         try:
-            # Try Atlas Search vector search first
+            # Atlas $vectorSearch — no $match filter; rely on limit for top-N
             pipeline = [
                 {
                     "$vectorSearch": {
                         "index": settings.vector_index_name,
                         "path": "embedding",
                         "queryVector": query_embedding,
-                        "numCandidates": limit * 10,
+                        "numCandidates": max(limit * 10, 100),
                         "limit": limit
                     }
                 },
                 {
                     "$addFields": {
                         "score": {"$meta": "vectorSearchScore"}
-                    }
-                },
-                {
-                    "$match": {
-                        "score": {"$gte": min_score}
                     }
                 },
                 {
@@ -139,12 +140,28 @@ class VectorSearchService:
 
             results = []
             async for doc in mongodb_client.trials.aggregate(pipeline):
-                results.append(doc)
+                if min_score == 0.0 or doc.get("score", 0.0) >= min_score:
+                    results.append(doc)
 
-            # If no results from Atlas Search, try manual cosine similarity
             if not results:
-                logger.warning("Atlas Search returned 0 results, trying manual cosine similarity")
+                logger.warning(
+                    "Atlas $vectorSearch returned 0 results — "
+                    "falling back to manual cosine similarity. "
+                    "Check that (1) the vector index '%s' exists in Atlas, "
+                    "(2) trials were seeded with non-empty embeddings, "
+                    "(3) embedding dimensions match the index configuration.",
+                    settings.vector_index_name
+                )
                 results = await self._manual_vector_search(query_embedding, limit, min_score)
+
+            # Last-resort: return all trials so downstream agents always have candidates
+            if not results:
+                logger.warning(
+                    "Manual vector search also returned 0 results "
+                    "(trials may have no embeddings). "
+                    "Using full-collection fallback — run Setup to regenerate embeddings."
+                )
+                results = await self._fallback_text_search(limit)
 
             logger.info(
                 "Vector search completed",
@@ -155,9 +172,11 @@ class VectorSearchService:
             return results
 
         except Exception as e:
-            logger.warning(f"Vector search failed ({str(e)}), falling back to manual search")
-            # Fallback to manual cosine similarity
-            return await self._manual_vector_search(query_embedding, limit, min_score)
+            logger.warning(f"Atlas vector search failed ({str(e)}), falling back to manual search")
+            results = await self._manual_vector_search(query_embedding, limit, min_score)
+            if not results:
+                results = await self._fallback_text_search(limit)
+            return results
     
     async def _manual_vector_search(
         self,
@@ -320,7 +339,7 @@ class VectorSearchService:
         top_k: int = 50,
         vector_weight: float = 0.7,
         text_weight: float = 0.3,
-        min_score: float = 0.5
+        min_score: float = 0.2
     ) -> List[Dict[str, Any]]:
         """
         Perform hybrid search combining vector search (semantic) with full-text search (keyword)

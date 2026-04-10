@@ -128,11 +128,24 @@ class MongoDBClient:
 
         except Exception as e:
             logger.warning("Error creating indexes", error=str(e))
+
+        # Always create the text search index (works on any MongoDB, not Atlas-specific)
+        await self.create_text_search_index()
+
+        # Attempt to create the Atlas vector search index programmatically.
+        # This works on Atlas M10+ with pymongo >= 4.7. Silently skipped on
+        # local MongoDB, Atlas M0 free tier, or older pymongo versions.
+        await self._try_create_vector_search_index()
     
-    async def create_vector_search_index(self):
+    async def _try_create_vector_search_index(self):
         """
-        Create vector search index for trial embeddings
-        Note: This requires Atlas cluster and must be done via Atlas UI or API
+        Attempt to create the Atlas vector search index programmatically.
+
+        Requires pymongo >= 4.7 and an Atlas cluster (M10+). Silently no-ops on:
+        - Local MongoDB (not Atlas)
+        - Atlas M0 free tier (Atlas Search not supported)
+        - pymongo < 4.7 (create_search_index not available)
+        - Index already exists (Atlas ignores duplicate create_search_index calls)
         """
         index_definition = {
             "name": settings.vector_index_name,
@@ -148,14 +161,51 @@ class MongoDBClient:
                 ]
             }
         }
+        try:
+            # create_search_index is available in pymongo >= 4.7
+            await self.db.trials.create_search_index(index_definition)
+            logger.info(
+                "Atlas vector search index created (or already exists)",
+                index_name=settings.vector_index_name,
+                dimensions=settings.embedding_dimension
+            )
+        except Exception as e:
+            err = str(e).lower()
+            if "already exists" in err or "duplicate" in err:
+                logger.info(
+                    "Atlas vector search index already exists",
+                    index_name=settings.vector_index_name
+                )
+            else:
+                # Expected on local MongoDB, Atlas M0, or pymongo < 4.7
+                logger.warning(
+                    "Could not create Atlas vector search index automatically — "
+                    "create it manually in the Atlas UI. "
+                    "Collection: trials, Field: embedding, "
+                    f"Dimensions: {settings.embedding_dimension}, Similarity: cosine, "
+                    f"Index name: {settings.vector_index_name}. "
+                    f"Reason: {str(e)[:120]}"
+                )
 
-        logger.info(
-            "Vector search index definition",
-            index_name=settings.vector_index_name,
-            definition=index_definition
-        )
-
-        return index_definition
+    async def create_vector_search_index(self):
+        """
+        Return the Atlas vector search index definition (for documentation / manual setup).
+        Call _try_create_vector_search_index() to actually create it.
+        """
+        return {
+            "name": settings.vector_index_name,
+            "type": "vectorSearch",
+            "definition": {
+                "fields": [
+                    {
+                        "type": "vector",
+                        "path": "embedding",
+                        "numDimensions": settings.embedding_dimension,
+                        "similarity": "cosine"
+                    }
+                ]
+            }
+        }
 
     async def create_hybrid_search_index(self):
         """
@@ -235,36 +285,41 @@ class MongoDBClient:
 
     async def verify_search_indexes(self) -> Dict[str, bool]:
         """
-        Verify that required search indexes exist
+        Verify that required search indexes exist.
 
-        Returns:
-            Dictionary with index names and their existence status
+        Regular indexes (text_search) are checked via list_indexes().
+        Atlas Search indexes (vector_search, hybrid_search) are checked via
+        list_search_indexes() which is only available on Atlas clusters.
         """
+        status = {
+            "vector_search": False,
+            "text_search": False,
+            "hybrid_search": False,
+        }
+
+        # Regular MongoDB indexes (text search)
         try:
-            indexes = await self.db.trials.list_indexes().to_list(None)
-            index_names = [idx.get("name") for idx in indexes]
+            regular_indexes = await self.db.trials.list_indexes().to_list(None)
+            regular_names = {idx.get("name") for idx in regular_indexes}
+            status["text_search"] = "trial_text_search" in regular_names
+        except Exception as e:
+            logger.warning("Failed to list regular indexes", error=str(e))
 
-            status = {
-                "vector_search": settings.vector_index_name in index_names,
-                "text_search": "trial_text_search" in index_names,
-                "hybrid_search": "hybrid_trial_search" in index_names
-            }
-
-            logger.info(
-                "Search indexes verification",
-                status=status,
-                available_indexes=index_names
+        # Atlas Search indexes — requires Atlas cluster + pymongo >= 4.7
+        try:
+            search_indexes = await self.db.trials.list_search_indexes().to_list(None)
+            search_names = {idx.get("name") for idx in search_indexes}
+            status["vector_search"] = settings.vector_index_name in search_names
+            status["hybrid_search"] = "hybrid_trial_search" in search_names
+        except Exception as e:
+            # Expected on local MongoDB or pymongo < 4.7
+            logger.debug(
+                "list_search_indexes not available (non-Atlas or pymongo<4.7)",
+                error=str(e)[:80]
             )
 
-            return status
-
-        except Exception as e:
-            logger.error("Failed to verify search indexes", error=str(e))
-            return {
-                "vector_search": False,
-                "text_search": False,
-                "hybrid_search": False
-            }
+        logger.info("Search index status", **status)
+        return status
 
     async def get_search_index_definitions(self) -> Dict[str, Any]:
         """
