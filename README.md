@@ -17,6 +17,7 @@ This platform evaluates patient eligibility for clinical trials whenever healthc
 - **Two-Stage Filtering**: Rule-based pre-filter → parallel LLM evaluation
 - **AI Agent Orchestration**: LangGraph multi-agent workflow
 - **Hybrid Search**: Vector (semantic) + full-text search via MongoDB Atlas
+- **Medical Ontology**: Semantic expansion of diagnoses, drugs, and biomarkers (3-8x keyword expansion)
 - **LLM Reasoning**: Grove AI (OpenAI-compatible) for eligibility evaluation
 - **Pharmacy Recruitment**: Signal generation, enrollment tracking, revenue share
 - **Streamlit UI**: Interactive demo interface

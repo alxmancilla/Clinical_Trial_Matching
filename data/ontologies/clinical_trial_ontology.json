@@ -1,0 +1,364 @@
+{
+  "diseases": {
+    "nsclc": {
+      "canonical_name": "Non-Small Cell Lung Cancer",
+      "synonyms": [
+        "NSCLC",
+        "non-small cell lung cancer",
+        "lung cancer",
+        "pulmonary carcinoma",
+        "bronchogenic carcinoma"
+      ],
+      "subtypes": [
+        "lung adenocarcinoma",
+        "lung squamous cell carcinoma",
+        "large cell lung carcinoma"
+      ],
+      "parent": "lung neoplasm",
+      "stage_variants": ["advanced NSCLC", "metastatic NSCLC", "stage IV NSCLC"],
+      "icd10": "C34"
+    },
+    "melanoma": {
+      "canonical_name": "Melanoma",
+      "synonyms": [
+        "malignant melanoma",
+        "skin melanoma",
+        "cutaneous melanoma"
+      ],
+      "subtypes": [
+        "superficial spreading melanoma",
+        "nodular melanoma",
+        "lentigo maligna melanoma",
+        "acral lentiginous melanoma"
+      ],
+      "parent": "skin cancer",
+      "stage_variants": ["advanced melanoma", "metastatic melanoma", "stage IV melanoma"],
+      "icd10": "C43"
+    },
+    "breast_cancer": {
+      "canonical_name": "Breast Cancer",
+      "synonyms": [
+        "breast carcinoma",
+        "mammary carcinoma",
+        "breast neoplasm"
+      ],
+      "subtypes": [
+        "ductal carcinoma",
+        "lobular carcinoma",
+        "triple negative breast cancer",
+        "HER2-positive breast cancer",
+        "hormone receptor positive breast cancer"
+      ],
+      "parent": "breast neoplasm",
+      "stage_variants": ["advanced breast cancer", "metastatic breast cancer", "stage IV breast cancer"],
+      "icd10": "C50"
+    }
+  },
+  "drugs": {
+    "pembrolizumab": {
+      "canonical_name": "pembrolizumab",
+      "brand_names": ["Keytruda"],
+      "drug_class": [
+        "checkpoint inhibitor",
+        "PD-1 inhibitor",
+        "immune checkpoint inhibitor",
+        "immunotherapy",
+        "monoclonal antibody",
+        "anti-PD-1"
+      ],
+      "mechanism": "PD-1 blockade",
+      "targets": ["PD-1", "programmed cell death protein 1"]
+    },
+    "nivolumab": {
+      "canonical_name": "nivolumab",
+      "brand_names": ["Opdivo"],
+      "drug_class": [
+        "checkpoint inhibitor",
+        "PD-1 inhibitor",
+        "immune checkpoint inhibitor",
+        "immunotherapy",
+        "monoclonal antibody",
+        "anti-PD-1"
+      ],
+      "mechanism": "PD-1 blockade",
+      "targets": ["PD-1", "programmed cell death protein 1"]
+    },
+    "ipilimumab": {
+      "canonical_name": "ipilimumab",
+      "brand_names": ["Yervoy"],
+      "drug_class": [
+        "checkpoint inhibitor",
+        "CTLA-4 inhibitor",
+        "immune checkpoint inhibitor",
+        "immunotherapy",
+        "monoclonal antibody",
+        "anti-CTLA-4"
+      ],
+      "mechanism": "CTLA-4 blockade",
+      "targets": ["CTLA-4", "cytotoxic T-lymphocyte-associated protein 4"]
+    },
+    "dabrafenib": {
+      "canonical_name": "dabrafenib",
+      "brand_names": ["Tafinlar"],
+      "drug_class": [
+        "BRAF inhibitor",
+        "kinase inhibitor",
+        "targeted therapy",
+        "small molecule inhibitor"
+      ],
+      "mechanism": "BRAF V600E inhibition",
+      "targets": ["BRAF", "B-Raf"]
+    },
+    "vemurafenib": {
+      "canonical_name": "vemurafenib",
+      "brand_names": ["Zelboraf"],
+      "drug_class": [
+        "BRAF inhibitor",
+        "kinase inhibitor",
+        "targeted therapy",
+        "small molecule inhibitor"
+      ],
+      "mechanism": "BRAF V600E inhibition",
+      "targets": ["BRAF", "B-Raf"]
+    },
+    "encorafenib": {
+      "canonical_name": "encorafenib",
+      "brand_names": ["Braftovi"],
+      "drug_class": [
+        "BRAF inhibitor",
+        "kinase inhibitor",
+        "targeted therapy",
+        "small molecule inhibitor"
+      ],
+      "mechanism": "BRAF V600E inhibition",
+      "targets": ["BRAF", "B-Raf"]
+    },
+    "trastuzumab": {
+      "canonical_name": "trastuzumab",
+      "brand_names": ["Herceptin"],
+      "drug_class": [
+        "HER2 inhibitor",
+        "monoclonal antibody",
+        "targeted therapy",
+        "anti-HER2"
+      ],
+      "mechanism": "HER2 receptor blockade",
+      "targets": ["HER2", "ERBB2", "human epidermal growth factor receptor 2"]
+    },
+    "pertuzumab": {
+      "canonical_name": "pertuzumab",
+      "brand_names": ["Perjeta"],
+      "drug_class": [
+        "HER2 inhibitor",
+        "monoclonal antibody",
+        "targeted therapy",
+        "anti-HER2"
+      ],
+      "mechanism": "HER2 dimerization inhibition",
+      "targets": ["HER2", "ERBB2"]
+    },
+    "carboplatin": {
+      "canonical_name": "carboplatin",
+      "brand_names": ["Paraplatin"],
+      "drug_class": [
+        "platinum-based chemotherapy",
+        "chemotherapy",
+        "alkylating agent",
+        "cytotoxic agent"
+      ],
+      "mechanism": "DNA crosslinking"
+    },
+    "cisplatin": {
+      "canonical_name": "cisplatin",
+      "brand_names": ["Platinol"],
+      "drug_class": [
+        "platinum-based chemotherapy",
+        "chemotherapy",
+        "alkylating agent",
+        "cytotoxic agent"
+      ],
+      "mechanism": "DNA crosslinking"
+    },
+    "pemetrexed": {
+      "canonical_name": "pemetrexed",
+      "brand_names": ["Alimta"],
+      "drug_class": [
+        "antifolate",
+        "chemotherapy",
+        "antimetabolite"
+      ],
+      "mechanism": "folate synthesis inhibition"
+    }
+  },
+  "biomarkers": {
+    "PD-L1": {
+      "canonical_name": "PD-L1",
+      "aliases": [
+        "PDL1",
+        "CD274",
+        "B7-H1",
+        "programmed death-ligand 1",
+        "programmed death ligand 1"
+      ],
+      "gene": "CD274",
+      "pathway": "immune checkpoint",
+      "measurement_types": ["IHC", "TPS", "CPS"],
+      "predictive_for": [
+        "pembrolizumab",
+        "nivolumab",
+        "atezolizumab",
+        "durvalumab"
+      ],
+      "cutoffs": ["1%", "5%", "10%", "50%", "≥1%", "≥50%", "<1%", "<50%"]
+    },
+    "EGFR": {
+      "canonical_name": "EGFR",
+      "aliases": [
+        "epidermal growth factor receptor",
+        "ERBB1",
+        "HER1"
+      ],
+      "gene": "EGFR",
+      "pathway": "receptor tyrosine kinase",
+      "mutations": [
+        "T790M",
+        "L858R",
+        "exon 19 deletion",
+        "exon 20 insertion",
+        "G719X",
+        "L861Q",
+        "S768I"
+      ],
+      "predictive_for": [
+        "osimertinib",
+        "gefitinib",
+        "erlotinib",
+        "afatinib"
+      ]
+    },
+    "HER2": {
+      "canonical_name": "HER2",
+      "aliases": [
+        "ERBB2",
+        "human epidermal growth factor receptor 2",
+        "HER-2",
+        "HER2/neu"
+      ],
+      "gene": "ERBB2",
+      "pathway": "receptor tyrosine kinase",
+      "measurement_types": ["IHC", "FISH", "ISH"],
+      "predictive_for": [
+        "trastuzumab",
+        "pertuzumab",
+        "ado-trastuzumab emtansine",
+        "lapatinib"
+      ],
+      "status_values": ["positive", "negative", "amplified", "overexpressed", "IHC 3+", "IHC 2+", "IHC 1+", "IHC 0"]
+    },
+    "BRAF": {
+      "canonical_name": "BRAF",
+      "aliases": [
+        "B-Raf",
+        "v-Raf murine sarcoma viral oncogene homolog B1"
+      ],
+      "gene": "BRAF",
+      "pathway": "MAPK/ERK",
+      "mutations": [
+        "V600E",
+        "V600K",
+        "V600R",
+        "V600M"
+      ],
+      "predictive_for": [
+        "dabrafenib",
+        "vemurafenib",
+        "encorafenib"
+      ]
+    },
+    "KRAS": {
+      "canonical_name": "KRAS",
+      "aliases": [
+        "Kirsten rat sarcoma viral oncogene homolog"
+      ],
+      "gene": "KRAS",
+      "pathway": "MAPK/ERK",
+      "mutations": [
+        "G12C",
+        "G12D",
+        "G12V",
+        "G13D"
+      ],
+      "predictive_for": [
+        "sotorasib",
+        "adagrasib"
+      ]
+    }
+  },
+  "relationships": {
+    "drug_treats_condition": [
+      {
+        "drug": "pembrolizumab",
+        "condition": "PD-L1 positive NSCLC",
+        "biomarker_requirement": "PD-L1 ≥50%",
+        "evidence_level": "high",
+        "line_of_therapy": "first-line"
+      },
+      {
+        "drug": "nivolumab",
+        "condition": "advanced NSCLC",
+        "evidence_level": "high",
+        "line_of_therapy": "second-line"
+      },
+      {
+        "drug": "dabrafenib",
+        "condition": "BRAF V600E melanoma",
+        "biomarker_requirement": "BRAF V600E",
+        "evidence_level": "high"
+      },
+      {
+        "drug": "vemurafenib",
+        "condition": "BRAF V600 melanoma",
+        "biomarker_requirement": "BRAF V600",
+        "evidence_level": "high"
+      },
+      {
+        "drug": "trastuzumab",
+        "condition": "HER2-positive breast cancer",
+        "biomarker_requirement": "HER2 positive",
+        "evidence_level": "high"
+      }
+    ],
+    "biomarker_predicts_response": [
+      {
+        "biomarker": "PD-L1 ≥50%",
+        "drug": "pembrolizumab",
+        "evidence_level": "high",
+        "indication": "NSCLC first-line monotherapy"
+      },
+      {
+        "biomarker": "PD-L1 ≥1%",
+        "drug": "pembrolizumab",
+        "evidence_level": "medium",
+        "indication": "NSCLC combination therapy"
+      },
+      {
+        "biomarker": "BRAF V600E",
+        "drug": "dabrafenib",
+        "evidence_level": "high",
+        "indication": "melanoma"
+      },
+      {
+        "biomarker": "HER2 positive",
+        "drug": "trastuzumab",
+        "evidence_level": "high",
+        "indication": "breast cancer"
+      },
+      {
+        "biomarker": "EGFR T790M",
+        "drug": "osimertinib",
+        "evidence_level": "high",
+        "indication": "NSCLC resistance mutation"
+      }
+    ]
+  }
+}

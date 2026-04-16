@@ -1,6 +1,6 @@
 """
 Vector embedding and search service using MongoDB AI (Voyage) and MongoDB Vector Search
-Enhanced with hybrid search (vector + full-text) capabilities
+Enhanced with hybrid search (vector + full-text) capabilities and medical ontology
 """
 import httpx
 from typing import List, Dict, Any, Optional
@@ -10,6 +10,7 @@ import re
 from app.config import settings
 from app.db.mongo_client import mongodb_client
 from app.db.models import PatientProfile
+from app.services.ontology_service import ontology_service
 
 logger = structlog.get_logger()
 
@@ -23,6 +24,9 @@ class VectorSearchService:
         self.voyage_api_key = settings.voyage_api_key
         self.model = settings.voyage_model
         self._http_client = httpx.AsyncClient(timeout=30.0)
+
+        # Medical ontology for semantic expansion
+        self.ontology = ontology_service
 
     async def close(self):
         """Close the shared HTTP client"""
@@ -244,7 +248,12 @@ class VectorSearchService:
 
     def _extract_keywords(self, patient_profile: PatientProfile) -> str:
         """
-        Extract key medical terms for full-text search
+        Extract key medical terms for full-text search using ontology expansion
+
+        This method now uses the medical ontology to:
+        - Expand diagnoses to include synonyms, subtypes, and stage variants
+        - Expand medications to include brand names and drug classes
+        - Expand biomarkers to include aliases and gene names
 
         Args:
             patient_profile: Patient profile to extract keywords from
@@ -252,71 +261,66 @@ class VectorSearchService:
         Returns:
             Space-separated string of keywords for full-text search
         """
-        keywords = []
+        keywords = set()
 
-        # 1. Diagnosis and common synonyms
-        diagnosis = patient_profile.diagnosis.lower()
-        keywords.append(patient_profile.diagnosis)
-
-        # Add common medical abbreviations and synonyms
-        if "lung cancer" in diagnosis or "nsclc" in diagnosis:
-            keywords.extend(["NSCLC", "non-small cell lung cancer", "pulmonary carcinoma"])
-        if "breast cancer" in diagnosis:
-            keywords.extend(["breast carcinoma", "mammary carcinoma"])
-        if "melanoma" in diagnosis:
-            keywords.extend(["skin cancer", "malignant melanoma"])
-        if "lymphoma" in diagnosis:
-            keywords.extend(["non-Hodgkin", "Hodgkin", "lymphatic cancer"])
+        # 1. Diagnosis - expand using ontology
+        if patient_profile.diagnosis:
+            keywords.update(self.ontology.expand_diagnosis(patient_profile.diagnosis))
 
         # 2. Stage information
         if patient_profile.stage:
-            keywords.append(f"stage {patient_profile.stage}")
+            keywords.add(f"stage {patient_profile.stage}")
             # Add Roman numeral variants
             stage_map = {"1": "I", "2": "II", "3": "III", "4": "IV"}
             for num, roman in stage_map.items():
                 if num in patient_profile.stage:
-                    keywords.append(f"stage {roman}")
+                    keywords.add(f"stage {roman}")
 
-        # 3. Biomarkers (critical for precision matching)
+            # Add stage-specific keywords
+            if patient_profile.stage in ["IV", "4"]:
+                keywords.add("metastatic")
+                keywords.add("advanced")
+
+        # 3. Biomarkers - expand using ontology (critical for precision matching)
         for biomarker, value in patient_profile.biomarkers.items():
-            keywords.append(biomarker)
-            # Add biomarker with value for specific mutations
-            if isinstance(value, str):
-                keywords.append(f"{biomarker} {value}")
-            # Common biomarker variations
-            if "PD-L1" in biomarker or "PDL1" in biomarker:
-                keywords.extend(["PD-L1", "PDL1", "programmed death-ligand 1"])
-            if "EGFR" in biomarker:
-                keywords.extend(["EGFR", "epidermal growth factor receptor"])
-            if "HER2" in biomarker:
-                keywords.extend(["HER2", "ERBB2", "human epidermal growth factor receptor 2"])
-            if "BRAF" in biomarker:
-                keywords.append("BRAF")
-            if "KRAS" in biomarker:
-                keywords.append("KRAS")
+            # Expand biomarker name
+            keywords.update(self.ontology.expand_biomarker(biomarker))
 
-        # 4. Medications (for exclusion matching)
+            # Add biomarker with value for specific mutations/levels
+            if isinstance(value, str):
+                keywords.add(f"{biomarker} {value}")
+
+                # Also add normalized versions
+                if "≥" in value or ">=" in value or ">" in value:
+                    keywords.add(f"{biomarker} positive")
+                    keywords.add(f"{biomarker} high")
+                elif "<" in value or "negative" in value.lower():
+                    keywords.add(f"{biomarker} negative")
+                    keywords.add(f"{biomarker} low")
+
+        # 4. Medications - expand using ontology (for therapy history and exclusions)
         for medication in patient_profile.medications:
-            keywords.append(medication)
-            # Add common drug name variations
-            med_lower = medication.lower()
-            if "nivolumab" in med_lower:
-                keywords.extend(["nivolumab", "Opdivo", "anti-PD-1"])
-            if "pembrolizumab" in med_lower:
-                keywords.extend(["pembrolizumab", "Keytruda", "anti-PD-1"])
-            if "atezolizumab" in med_lower:
-                keywords.extend(["atezolizumab", "Tecentriq", "anti-PD-L1"])
+            keywords.update(self.ontology.expand_medication(medication))
 
         # 5. Age range (for age-based trials)
         age = patient_profile.age
         if age < 18:
-            keywords.append("pediatric")
+            keywords.add("pediatric")
+            keywords.add("children")
         elif age >= 65:
-            keywords.append("elderly")
+            keywords.add("elderly")
+            keywords.add("geriatric")
 
-        # Remove duplicates and join
-        unique_keywords = list(set(keywords))
-        return " ".join(unique_keywords)
+        # Remove empty strings
+        keywords.discard("")
+
+        logger.debug(
+            "Extracted keywords using ontology",
+            patient_id=patient_profile.patient_id,
+            keyword_count=len(keywords)
+        )
+
+        return " ".join(sorted(keywords))
 
     def _create_profile_summary(self, patient_profile: PatientProfile) -> str:
         """
